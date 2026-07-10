@@ -1,0 +1,158 @@
+'use client';
+
+import { Heart, MessageCircle, Share2, Bookmark } from 'lucide-react';
+import Image from 'next/image';
+import { useEffect, useState, useRef } from 'react';
+
+type ApiPost = {
+  id: number;
+  content: string | null;
+  user: { id: number; name: string; username: string; avatar: string | null };
+  likesCount: number | null;
+  commentsCount: number | null;
+  sharesCount: number | null;
+  liked?: boolean;
+};
+
+type Comment = { id: number; content: string; createdAt: string; user: { id: number; name: string; username: string; avatar: string | null } };
+
+export default function PostFeed() {
+  const [posts, setPosts] = useState<ApiPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [openComments, setOpenComments] = useState<Record<number, Comment[]>>({});
+  const now = useRef(Date.now()).current;
+
+  useEffect(() => {
+    fetch("/api/posts")
+        .then(r => r.json())
+        .then(data => {
+            setPosts(data.posts ?? []);
+        })
+        .finally(() => setLoading(false));
+  }, []);
+
+  const toggleLike = async (postId: number) => {
+    try {
+      const res = await fetch(`/api/posts/${postId}/like`, { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        setPosts(prev => prev.map(p => p.id === postId ? { ...p, likesCount: data.likes, liked: data.liked } : p));
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  const showComments = async (postId: number) => {
+    if (openComments[postId]) {
+      setOpenComments(prev => { const c = { ...prev }; delete c[postId]; return c; });
+      return;
+    }
+    try {
+      const res = await fetch(`/api/posts/${postId}/comments?page=1&limit=5`);
+      if (res.ok) {
+        const data = await res.json();
+        setOpenComments(prev => ({ ...prev, [postId]: data.comments || [] }));
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  const addComment = async (postId: number) => {
+    const text = prompt('Escreve um comentário:');
+    if (!text) return;
+    try {
+      const res = await fetch(`/api/posts/${postId}/comment`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPosts(prev => prev.map(p => p.id === postId ? { ...p, commentsCount: data.comments } : p));
+        // refresh comments list
+        showComments(postId);
+      }
+    } catch (e) { /* ignore */ }
+  };
+
+  const formatTime = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const diff = Math.floor((now - d.getTime()) / 1000 / 60);
+    if (diff < 60) return `${diff}min`;
+    if (diff < 1440) return `${Math.floor(diff / 60)}h`;
+    return `${Math.floor(diff / 1440)}d`;
+  };
+
+  if (loading) return <div>Carregando...</div>;
+
+  return (
+    <div className="space-y-4">
+      {posts.map((post) => (
+        <div key={post.id} className="bg-[#1e1e26] rounded-lg overflow-hidden">
+          <div className="p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Image src={post.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user.name)}&background=2563eb&color=fff`} alt={post.user.name} width={40} height={40} className="w-10 h-10 rounded-full" unoptimized />
+              <div>
+                <div className="font-semibold">{post.user.name}</div>
+                <div className="text-xs text-gray-400">@{post.user.username}</div>
+              </div>
+            </div>
+            <button className="text-gray-400 hover:text-blue-500">•••</button>
+          </div>
+
+          {post.content && (
+            <div className="px-4 pb-3">
+              <p className="text-sm text-gray-200">{post.content}</p>
+            </div>
+          )}
+
+          <div className="px-4 py-2 text-xs text-gray-400 border-b border-gray-700">
+            {(() => {
+              const n = post.likesCount || 0;
+              const label = n === 1 ? 'Nhox' : 'Nhoxs';
+              return <span>{n} {label} · {post.commentsCount || 0} comentários · {post.sharesCount || 0} partilhas</span>;
+            })()}
+          </div>
+
+          <div className="px-4 py-2 flex justify-between text-gray-400">
+            <button onClick={() => toggleLike(post.id)} className={`flex items-center gap-2 px-3 py-2 rounded-full hover:bg-red-500/10 transition ${post.liked ? 'text-red-500' : ''}`}>
+              <Heart size={18} />
+              <span className="text-xs">{post.likesCount || 0}</span>
+            </button>
+
+            <button onClick={() => showComments(post.id)} className="flex items-center gap-2 px-3 py-2 rounded-full hover:bg-blue-500/10 transition">
+              <MessageCircle size={18} />
+              <span className="text-xs">{post.commentsCount || 0}</span>
+            </button>
+
+            <button className="flex items-center gap-2 px-3 py-2 rounded-full hover:bg-green-500/10 transition">
+              <Share2 size={18} />
+              <span className="text-xs">{post.sharesCount || 0}</span>
+            </button>
+
+            <button className="flex items-center gap-2 px-3 py-2 rounded-full hover:bg-yellow-500/10 transition">
+              <Bookmark size={18} />
+            </button>
+          </div>
+
+          {/* Comments */}
+          {openComments[post.id] && (
+            <div className="px-4 py-3 border-t" style={{ borderColor: '#2a2a33' }}>
+              <div className="space-y-3">
+                {openComments[post.id].map(c => (
+                  <div key={c.id} className="flex items-start gap-3">
+                    <Image src={c.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.user.name)}&background=2563eb&color=fff`} alt={c.user.name} width={32} height={32} className="w-8 h-8 rounded-full" unoptimized />
+                    <div>
+                      <div className="text-sm text-white font-semibold">{c.user.name} <span className="text-gray-500 text-xs">· {formatTime(c.createdAt)}</span></div>
+                      <div className="text-gray-400 text-sm">{c.content}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3">
+                <button onClick={() => addComment(post.id)} className="px-3 py-2 rounded-xl text-sm text-white" style={{ background: 'linear-gradient(135deg,#2563eb,#1d4ed8)' }}>Adicionar comentário</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
