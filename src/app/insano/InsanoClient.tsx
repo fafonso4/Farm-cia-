@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import NextImage from "next/image";
 
 type Comment = { id: string; author: string; text: string; createdAt: string };
@@ -18,54 +18,60 @@ type Post = {
 };
 
 export default function InsanoClient() {
-  const [posts, setPosts] = useState<Post[]>([
-    {
-      id: 'p1',
-      author: 'João Viral',
-      avatar: null,
-      title: 'Dica Insana pro algoritmo',
-      videoUrl: undefined,
-      nhoxs: 42,
-      reacted: false,
-      votes: 12,
-      donations: 0,
-      comments: [
-        { id: 'c1', author: 'Ana', text: 'Top! Vax', createdAt: new Date().toISOString() },
-      ],
-    },
-    {
-      id: 'p2',
-      author: 'CriadorX',
-      avatar: null,
-      title: 'Teste de viralização',
-      videoUrl: undefined,
-      nhoxs: 7,
-      reacted: false,
-      votes: 3,
-      donations: 5,
-      comments: [],
-      featured: true,
-    }
-  ]);
+  const [posts, setPosts] = useState<Post[]>([]);
 
-  const toggleNhox = (id: string) => {
-    setPosts((ps) => ps.map(p => p.id === id ? { ...p, nhoxs: p.reacted ? p.nhoxs - 1 : p.nhoxs + 1, reacted: !p.reacted } : p));
+  // fetch posts from API on mount
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/insano/posts')
+      .then(r => r.json())
+      .then(data => {
+        if (!mounted) return;
+        const mapped = (data.posts || []).map((p: any) => ({ ...p, reacted: false }));
+        setPosts(mapped);
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const toggleNhox = async (id: string) => {
+    // optimistic
+    setPosts(ps => ps.map(p => p.id === id ? { ...p, nhoxs: (p.nhoxs||0) + (p.reacted ? -1 : 1), reacted: !p.reacted } : p));
+    try {
+      await fetch('/api/insano/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'nhox', postId: id }) });
+    } catch (err) { }
   };
 
-  const addComment = (id: string, text: string) => {
+  const addComment = async (id: string, text: string) => {
     if (!text.trim()) return;
-    setPosts(ps => ps.map(p => p.id === id ? { ...p, comments: [{ id: Math.random().toString(36).slice(2), author: 'Você', text, createdAt: new Date().toISOString() }, ...p.comments] } : p));
+    try {
+      const res = await fetch('/api/insano/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'comment', postId: id, text, author: 'Você' }) });
+      const json = await res.json();
+      if (json.ok) {
+        setPosts(ps => ps.map(p => p.id === id ? { ...p, comments: json.comments } : p));
+      }
+    } catch (err) { }
   };
 
-  const addDonation = (id: string) => {
+  const addDonation = async (id: string) => {
     const amount = Number(prompt('Valor da doação (BRL):', '5')) || 0;
     if (amount <= 0) return;
-    setPosts(ps => ps.map(p => p.id === id ? { ...p, donations: p.donations + amount } : p));
-    alert('Obrigado pela doação!');
+    try {
+      const res = await fetch('/api/insano/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'donate', postId: id, amount }) });
+      const json = await res.json();
+      if (json.ok) {
+        setPosts(ps => ps.map(p => p.id === id ? { ...p, donations: json.donations } : p));
+        alert('Obrigado pela doação!');
+      }
+    } catch (err) { }
   };
 
-  const vote = (id: string, delta: number) => {
-    setPosts(ps => ps.map(p => p.id === id ? { ...p, votes: p.votes + delta } : p));
+  const vote = async (id: string, delta: number) => {
+    // optimistic
+    setPosts(ps => ps.map(p => p.id === id ? { ...p, votes: (p.votes||0) + delta } : p));
+    try {
+      await fetch('/api/insano/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'vote', postId: id, delta }) });
+    } catch (err) { }
   };
 
   return (

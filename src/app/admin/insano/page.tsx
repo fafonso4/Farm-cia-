@@ -1,20 +1,40 @@
 "use client";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 type ManagedPost = { id: string; title: string; author: string; featured?: boolean; monthlyPrize?: number };
 
 export default function AdminInsano() {
-  const [posts, setPosts] = useState<ManagedPost[]>([
-    { id: 'p1', title: 'Dica Insana pro algoritmo', author: 'João Viral' },
-    { id: 'p2', title: 'Teste de viralização', author: 'CriadorX', featured: true },
-  ]);
+  const [posts, setPosts] = useState<ManagedPost[]>([]);
 
-  const toggleFeatured = (id: string) => setPosts(ps => ps.map(p => p.id === id ? { ...p, featured: !p.featured } : p));
-  const awardPrize = (id: string) => {
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/insano/posts')
+      .then(r => r.json())
+      .then(data => {
+        if (!mounted) return;
+        const mapped = (data.posts || []).map((p: any) => ({ id: p.id, title: p.title, author: p.author, featured: p.featured, monthlyPrize: p.monthlyPrize }));
+        setPosts(mapped);
+      }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const toggleFeatured = async (id: string) => {
+    try {
+      const res = await fetch('/api/insano/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'toggleFeatured', postId: id }) });
+      const json = await res.json();
+      if (json.ok) setPosts(ps => ps.map(p => p.id === id ? { ...p, featured: json.featured } : p));
+    } catch (err) { }
+  };
+
+  const awardPrize = async (id: string) => {
     const val = Number(prompt('Valor da premiação mensal (BRL):', '100')) || 0;
     if (val <= 0) return;
-    setPosts(ps => ps.map(p => p.id === id ? { ...p, monthlyPrize: val } : p));
-    alert('Prémio atribuído.');
+    try {
+      const res = await fetch('/api/admin/insano/prize', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ postId: id, amount: val }) });
+      const json = await res.json();
+      if (json.ok) setPosts(ps => ps.map(p => p.id === id ? { ...p, monthlyPrize: json.monthlyPrize } : p));
+      alert('Prémio atribuído.');
+    } catch (err) { }
   };
 
   return (
