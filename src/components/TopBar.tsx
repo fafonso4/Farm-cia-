@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Menu } from "lucide-react";
 import { Search, MessageCircle, Bell, ChevronDown, X, Gamepad2, Music, MessageSquare, GraduationCap } from "lucide-react";
 import NextImage from 'next/image';
 import Link from "next/link";
@@ -21,9 +23,21 @@ export default function TopBar({ user, showLiveTabs }: TopBarProps) {
 
   const liveTabs = ["Para Ti", "Gaming", "Música", "Talk", "Educação"];
 
+  const router = useRouter();
+
+  const openMobileSidebar = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('toggle-mobile-sidebar'));
+    }
+  };
+
   return (
-    <header className="fixed top-0 left-72 right-0 h-16 z-30 flex items-center px-4 gap-4"
+    <header className="fixed top-0 left-0 lg:left-72 right-0 h-16 z-30 flex items-center px-4 gap-4"
       style={{ background: "#1a1a20", borderBottom: "1px solid #2a2a33" }}>
+      {/* Mobile toggle */}
+      <button onClick={openMobileSidebar} className="lg:hidden mr-2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5">
+        <Menu size={18} />
+      </button>
       {/* Search */}
       <div className="flex-1 max-w-xs relative">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
@@ -61,13 +75,13 @@ export default function TopBar({ user, showLiveTabs }: TopBarProps) {
 
       {/* Actions */}
       <div className="flex items-center gap-2">
-        <button className="relative w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+        <button onClick={() => router.push('/messages')} className="relative w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition-all">
           <MessageCircle size={20} />
           <span className="absolute top-0 right-0 w-4 h-4 rounded-full text-xs font-bold text-white flex items-center justify-center"
             style={{ background: "#ef4444", fontSize: "10px" }}>3</span>
         </button>
 
-        <button className="relative w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+        <button onClick={() => router.push('/notifications')} className="relative w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition-all">
           <Bell size={20} />
           <span className="absolute top-0 right-0 w-4 h-4 rounded-full text-xs font-bold text-white flex items-center justify-center"
             style={{ background: "#ef4444", fontSize: "10px" }}>8</span>

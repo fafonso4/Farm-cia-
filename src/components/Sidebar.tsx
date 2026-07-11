@@ -5,7 +5,7 @@ import {
   Home, Compass, Radio, Users, MessageCircle, Bell, User, MoreHorizontal,
   Bookmark, ShoppingBag, Calendar, Flag, Plus, Settings, LogOut, Crown, TrendingUp, Gift, BarChart3
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import NextImage from 'next/image';
 
 interface SidebarProps {
@@ -23,49 +23,60 @@ interface SidebarProps {
 export default function Sidebar({ user }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+
+  const ANIM_DURATION = 320; // ms
+  const ANIM_EASING = 'cubic-bezier(0.22,1,0.36,1)'; // nice ease-out curve
+
   const [showMore, setShowMore] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [panelVisible, setPanelVisible] = useState(false);
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
-    router.refresh();
   };
 
+  // Toggle from other components (TopBar) by dispatching a CustomEvent 'toggle-mobile-sidebar'
+  useEffect(() => {
+    const handler = () => setMobileOpen((v) => !v);
+    window.addEventListener('toggle-mobile-sidebar', handler as EventListener);
+    return () => window.removeEventListener('toggle-mobile-sidebar', handler as EventListener);
+  }, []);
+
+  // Drive panelVisible for mount/unmount animation
+  useEffect(() => {
+    if (mobileOpen) {
+      setPanelVisible(true);
+    } else {
+      // when closing, wait for animation then unmount
+      const t = setTimeout(() => setPanelVisible(false), ANIM_DURATION + 20);
+      return () => clearTimeout(t);
+    }
+  }, [mobileOpen]);
+
   const mainLinks = [
-    { href: "/home", icon: Home, label: "Início" },
-    { href: "/explore", icon: Compass, label: "Explorar" },
-    { href: "/live", icon: Radio, label: "Live", badge: true },
-    { href: "/friends", icon: Users, label: "Amigos" },
-    { href: "/messages", icon: MessageCircle, label: "Mensagens", count: 3 },
-    { href: "/notifications", icon: Bell, label: "Notificações", count: 8 },
-    { href: "/profile", icon: User, label: "Perfil" },
+    { href: '/home', icon: Home, label: 'Início' },
+    { href: '/explore', icon: Compass, label: 'Explorar' },
+    { href: '/live', icon: Radio, label: 'Lives', badge: true },
+    { href: '/messages', icon: MessageCircle, label: 'Mensagens' },
+    { href: '/notifications', icon: Bell, label: 'Notificações' },
   ];
 
   const creatorLinks = user?.isCreator ? [
-    { href: "/become-creator", icon: Crown, label: "Creator Hub", badge: true },
-    { href: "/earnings", icon: TrendingUp, label: "Ganhos" },
-    { href: "/creator-stats", icon: BarChart3, label: "Estatísticas" },
-    { href: "/subscriptions", icon: Gift, label: "Assinaturas" },
+    { href: '/creator/studio', icon: Crown, label: 'Estúdio' },
   ] : [];
 
   const moreLinks = [
-    { href: "/saved", icon: Bookmark, label: "Guardado" },
-    { href: "/marketplace", icon: ShoppingBag, label: "Marketplace" },
-    { href: "/events", icon: Calendar, label: "Eventos" },
-    { href: "/pages", icon: Flag, label: "Páginas" },
-    { href: "/settings", icon: Settings, label: "Definições" },
+    { href: '/bookmarks', icon: Bookmark, label: 'Bookmarks' },
   ];
 
   const shortcuts = [
-    { name: "Designers Hub", color: "#ef4444", icon: "🎨" },
-    { name: "Tech Talk", color: "#2563eb", icon: "💻" },
-    { name: "Music Lovers", color: "#22c55e", icon: "🎵" },
-    { name: "Startup World", color: "#f59e0b", icon: "🚀" },
+    { name: 'Marketplace', icon: <ShoppingBag size={14} />, color: '#2563eb' },
+    { name: 'Eventos', icon: <Calendar size={14} />, color: '#7c3aed' },
   ];
 
-  return (
-    <aside className="fixed left-0 top-0 h-screen w-72 flex flex-col overflow-y-auto z-40"
-      style={{ background: "#1a1a20", borderRight: "1px solid #2a2a33" }}>
+  const sidebarContent = (
+    <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="px-4 py-5 flex items-center justify-between">
         <Link href="/home" className="flex items-center gap-2">
@@ -82,11 +93,10 @@ export default function Sidebar({ user }: SidebarProps) {
         )}
       </div>
 
-      <div className="flex-1 px-3 pb-4">
-        {/* Main nav */}
+      <div className="flex-1 px-3 pb-4 overflow-y-auto">
         <nav className="space-y-1">
           {mainLinks.map((link) => {
-            const Icon = link.icon;
+            const Icon = link.icon as any;
             const active = pathname === link.href;
             return (
               <Link key={link.href} href={link.href}
@@ -97,27 +107,22 @@ export default function Sidebar({ user }: SidebarProps) {
                 <div className="flex items-center gap-3">
                   <Icon size={20} style={active ? { color: "#2563eb" } : {}} />
                   <span>{link.label}</span>
-                  {link.badge && (
-                    <span className="text-xs px-1.5 py-0.5 rounded-full font-semibold text-white"
-                      style={{ background: "#ef4444" }}>LIVE</span>
-                  )}
                 </div>
-                {link.count && (
-                  <span className="text-xs px-2 py-0.5 rounded-full font-semibold text-white"
-                    style={{ background: "#2563eb" }}>{link.count}</span>
+                {link.badge && (
+                  <span className="text-xs px-1.5 py-0.5 rounded-full font-semibold text-white"
+                    style={{ background: "#ef4444" }}>LIVE</span>
                 )}
               </Link>
             );
           })}
         </nav>
 
-        {/* Creator section */}
         {user?.isCreator && (
           <div className="mt-6">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 mb-2">CRIADOR</p>
             <nav className="space-y-1">
               {creatorLinks.map((link) => {
-                const Icon = link.icon;
+                const Icon = link.icon as any;
                 const active = pathname === link.href;
                 return (
                   <Link key={link.href} href={link.href}
@@ -127,10 +132,6 @@ export default function Sidebar({ user }: SidebarProps) {
                     style={active ? { background: "rgba(124,58,237,0.15)" } : {}}>
                     <Icon size={20} style={active ? { color: "#7c3aed" } : {}} />
                     <span>{link.label}</span>
-                    {link.badge && (
-                      <span className="text-xs px-1.5 py-0.5 rounded-full font-semibold text-white ml-auto"
-                        style={{ background: "#7c3aed" }}>NOVO</span>
-                    )}
                   </Link>
                 );
               })}
@@ -138,7 +139,6 @@ export default function Sidebar({ user }: SidebarProps) {
           </div>
         )}
 
-        {/* More */}
         <div className="mt-4">
           <button onClick={() => setShowMore(!showMore)}
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all w-full">
@@ -147,21 +147,17 @@ export default function Sidebar({ user }: SidebarProps) {
           </button>
           {showMore && (
             <nav className="space-y-1 mt-1">
-              {moreLinks.map((link) => {
-                const Icon = link.icon;
-                return (
-                  <Link key={link.href} href={link.href}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">
-                    <Icon size={20} />
-                    <span>{link.label}</span>
-                  </Link>
-                );
-              })}
+              {moreLinks.map((link) => (
+                <Link key={link.href} href={link.href}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition-all">
+                  <link.icon size={18} />
+                  <span>{link.label}</span>
+                </Link>
+              ))}
             </nav>
           )}
         </div>
 
-        {/* Shortcuts */}
         <div className="mt-6">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-3 mb-2">Atalhos</p>
           <nav className="space-y-1">
@@ -178,7 +174,6 @@ export default function Sidebar({ user }: SidebarProps) {
           </nav>
         </div>
 
-        {/* Become creator CTA */}
         {!user?.isCreator && (
           <div className="mt-6 p-4 rounded-xl" style={{ background: "rgba(124,58,237,0.1)", border: "1px solid rgba(124,58,237,0.2)" }}>
             <p className="text-white text-sm font-semibold mb-1">Seja um criador no NhovaX</p>
@@ -197,7 +192,7 @@ export default function Sidebar({ user }: SidebarProps) {
       <div className="p-4 border-t" style={{ borderColor: "#2a2a33" }}>
         {user ? (
           <>
-              <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-3 mb-3">
               <NextImage src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff&size=64`}
                 alt={user.name} width={40} height={40} className="w-10 h-10 rounded-full object-cover" style={{ height: 'auto' }} unoptimized />
               <div className="flex-1 min-w-0">
@@ -221,6 +216,35 @@ export default function Sidebar({ user }: SidebarProps) {
           </div>
         )}
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-72 flex-col overflow-y-auto z-40"
+        style={{ background: "#1a1a20", borderRight: "1px solid #2a2a33" }}>
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden pointer-events-auto">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
+          <div
+            className="absolute left-0 top-0 h-full w-72"
+            style={{
+              background: '#1a1a20',
+              borderRight: '1px solid #2a2a33',
+              transform: panelVisible ? 'translateX(0%)' : 'translateX(-100%)',
+              transition: `transform ${ANIM_DURATION}ms ${ANIM_EASING}`,
+              willChange: 'transform'
+            }}
+          >
+            {/** Keep mounted until panelVisible is false after animation when closing */}
+            {panelVisible && sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
