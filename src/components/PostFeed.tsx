@@ -20,6 +20,7 @@ export default function PostFeed() {
   const [posts, setPosts] = useState<ApiPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [openComments, setOpenComments] = useState<Record<number, Comment[]>>({});
+  const [commentsMeta, setCommentsMeta] = useState<Record<number, { page: number; limit: number; total: number }>>({});
   const now = useRef(Date.now()).current;
 
   useEffect(() => {
@@ -41,16 +42,19 @@ export default function PostFeed() {
     } catch (e) { /* ignore */ }
   };
 
-  const showComments = async (postId: number) => {
-    if (openComments[postId]) {
+  const showComments = async (postId: number, page = 1) => {
+    // toggle close when already open and requesting page 1
+    if (openComments[postId] && page === 1) {
       setOpenComments(prev => { const c = { ...prev }; delete c[postId]; return c; });
+      setCommentsMeta(prev => { const m = { ...prev }; delete m[postId]; return m; });
       return;
     }
     try {
-      const res = await fetch(`/api/posts/${postId}/comments?page=1&limit=5`);
+      const res = await fetch(`/api/posts/${postId}/comments?page=${page}&limit=5`);
       if (res.ok) {
         const data = await res.json();
-        setOpenComments(prev => ({ ...prev, [postId]: data.comments || [] }));
+        setOpenComments(prev => ({ ...prev, [postId]: page === 1 ? (data.comments || []) : ([...(prev[postId] || []), ...(data.comments || [])]) }));
+        setCommentsMeta(prev => ({ ...prev, [postId]: { page: data.page || page, limit: data.limit || 5, total: data.total || 0 } }));
       }
     } catch (e) { /* ignore */ }
   };
@@ -65,8 +69,8 @@ export default function PostFeed() {
       if (res.ok) {
         const data = await res.json();
         setPosts(prev => prev.map(p => p.id === postId ? { ...p, commentsCount: data.comments } : p));
-        // refresh comments list
-        showComments(postId);
+        // refresh comments list to page 1 so the new comment appears
+        await showComments(postId, 1);
       }
     } catch (e) { /* ignore */ }
   };
@@ -146,8 +150,17 @@ export default function PostFeed() {
                   </div>
                 ))}
               </div>
-              <div className="mt-3">
+              <div className="mt-3 flex items-center justify-between">
                 <button onClick={() => addComment(post.id)} className="px-3 py-2 rounded-xl text-sm text-white" style={{ background: 'linear-gradient(135deg,#2563eb,#1d4ed8)' }}>Adicionar comentário</button>
+                {(() => {
+                  const meta = commentsMeta[post.id];
+                  if (meta && meta.page * meta.limit < meta.total) {
+                    return (
+                      <button onClick={() => showComments(post.id, (meta.page || 1) + 1)} className="px-3 py-2 rounded-xl text-sm text-white" style={{ background: 'linear-gradient(135deg,#10b981,#059669)' }}>Carregar mais comentários</button>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
             </div>
           )}
