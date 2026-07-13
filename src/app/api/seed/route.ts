@@ -104,9 +104,9 @@ export async function POST() {
 
     // Create posts
     const postData = [
-      { content: "A vida é feita de momentos ✨", userId: createdUsers[1].id },
+      { content: "A vida é feita de momentos ✨", userId: createdUsers[1].id, isInsano: true, featured: true },
       { content: "Nova tecnologia vai mudar o mundo! 🌍", userId: createdUsers[5].id },
-      { content: "Que dia incrível! ☀️", userId: demo.id },
+      { content: "Que dia incrível! ☀️", userId: demo.id, isInsano: true },
       { content: "Acabei de fazer uma live incrível! Obrigado a todos 💜", userId: createdUsers[0].id },
       { content: "Explorando novas tecnologias para o projeto 🚀", userId: createdUsers[4].id },
     ];
@@ -119,6 +119,8 @@ export async function POST() {
         likesCount: Math.floor(Math.random() * 1200),
         commentsCount: Math.floor(Math.random() * 128),
         sharesCount: Math.floor(Math.random() * 75),
+        featured: p.featured || false,
+        isInsano: p.isInsano || false,
         isPublic: true,
       });
     }

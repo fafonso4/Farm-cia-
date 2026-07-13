@@ -1,26 +1,26 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { posts } from "@/db/schema";
+import { requireAdminOrManager } from "@/lib/permissions";
+import { eq } from "drizzle-orm";
 
-declare global {
-  var __INSANO_STORE__: any;
-}
-
-function ensureStore() {
-  if (!globalThis.__INSANO_STORE__) globalThis.__INSANO_STORE__ = { posts: [] };
-  return globalThis.__INSANO_STORE__;
-}
-
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const { ok } = await requireAdminOrManager();
+    if (!ok) return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
+
     const body = await req.json();
     const { postId, amount } = body as any;
-    const store = ensureStore();
-    const post = store.posts.find((p: any) => p.id === postId);
-    if (!post) return NextResponse.json({ ok: false, error: 'post not found' }, { status: 404 });
-    const val = Number(amount || 0);
-    if (val <= 0) return NextResponse.json({ ok: false, error: 'invalid amount' }, { status: 400 });
-    post.monthlyPrize = val;
-    return NextResponse.json({ ok: true, monthlyPrize: val });
-  } catch (err) {
-    return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
+    const id = Number(postId);
+    const value = amount?.toString() || "0";
+    const prizeValue = Number(value);
+    if (!id) return NextResponse.json({ error: "postId obrigatório" }, { status: 400 });
+    if (prizeValue <= 0) return NextResponse.json({ error: "Valor inválido" }, { status: 400 });
+
+    await db.update(posts).set({ monthlyPrize: value }).where(eq(posts.id, id));
+    return NextResponse.json({ ok: true, monthlyPrize: value });
+  } catch (error) {
+    console.error("Admin Insano prize error:", error);
+    return NextResponse.json({ error: "Erro interno" }, { status: 500 });
   }
 }

@@ -79,7 +79,8 @@ export default function Sidebar({ user }: SidebarProps) {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="px-4 py-5 flex items-center justify-between">
-        <Link href="/home" className="flex items-center gap-2">
+          <Link href="/home" className="flex items-center gap-2">
+          <NextImage src="/logo-40.png" alt="NhovaX" width={36} height={36} className="rounded-xl" />
           <span className="text-2xl font-bold">
             <span style={{ color: "#2563eb" }}>N</span>
             <span className="text-white">hovaX</span>

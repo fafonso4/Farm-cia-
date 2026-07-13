@@ -12,10 +12,29 @@ export default async function ProfilePage() {
     redirect("/login");
   }
 
-  const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+  const [user] = await db.select({
+    id: users.id,
+    name: users.name,
+    username: users.username,
+    email: users.email,
+    avatar: users.avatar,
+    bio: users.bio,
+    location: users.location,
+    website: users.website,
+    role: users.role,
+    isCreator: users.isCreator,
+    isVerified: users.isVerified,
+    followersCount: users.followersCount,
+    followingCount: users.followingCount,
+    totalEarnings: users.totalEarnings,
+    birthDate: users.birthDate,
+    creatorLevel: users.creatorLevel,
+    coverUrl: users.coverUrl,
+  }).from(users).where(eq(users.id, session.userId)).limit(1);
   const userPosts = await db.select({
     id: posts.id,
     content: posts.content,
+    mediaUrl: posts.mediaUrl,
     likesCount: posts.likesCount,
     commentsCount: posts.commentsCount,
     createdAt: posts.createdAt,

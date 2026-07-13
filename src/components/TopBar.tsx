@@ -35,7 +35,10 @@ export default function TopBar({ user, showLiveTabs }: TopBarProps) {
     <header className="fixed top-0 left-0 lg:left-72 right-0 h-16 z-30 flex items-center px-4 gap-4"
       style={{ background: "#1a1a20", borderBottom: "1px solid #2a2a33" }}>
       {/* Mobile toggle */}
-      <button onClick={openMobileSidebar} className="lg:hidden mr-2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-white/5">
+      <Link href="/" className="mr-2 flex items-center">
+        <NextImage src="/logo-40.png" alt="NhovaX" width={36} height={36} className="w-9 h-9 object-contain" />
+      </Link>
+      <button onClick={openMobileSidebar} className="lg:hidden mr-2 icon-button text-gray-400 hover:text-white hover:bg-white/5">
         <Menu size={18} />
       </button>
       {/* Search */}

@@ -2,7 +2,12 @@
 import { useState, useEffect } from "react";
 import NextImage from "next/image";
 
-type Comment = { id: string; author: string; text: string; createdAt: string };
+type Comment = {
+  id: string;
+  user: { id: number; name: string; username: string; avatar?: string | null };
+  text: string;
+  createdAt: string;
+};
 type Post = {
   id: string;
   author: string;
@@ -20,17 +25,33 @@ type Post = {
 export default function InsanoClient() {
   const [posts, setPosts] = useState<Post[]>([]);
 
-  // fetch posts from API on mount
+  // fetch posts and comments from API on mount
   useEffect(() => {
     let mounted = true;
-    fetch('/api/insano/posts')
-      .then(r => r.json())
-      .then(data => {
+
+    async function load() {
+      try {
+        const res = await fetch('/api/insano/posts');
+        const data = await res.json();
+        const postsData: Post[] = (data.posts || []).map((p: any) => ({ ...p, reacted: false, comments: [] }));
+
+        const loaded = await Promise.all(postsData.map(async (post: Post) => {
+          const commentsRes = await fetch(`/api/insano/comments?postId=${post.id}`);
+          const commentsData = await commentsRes.json();
+          return {
+            ...post,
+            comments: commentsData.comments || [],
+          };
+        }));
+
         if (!mounted) return;
-        const mapped = (data.posts || []).map((p: any) => ({ ...p, reacted: false }));
-        setPosts(mapped);
-      })
-      .catch(() => {});
+        setPosts(loaded);
+      } catch (err) {
+        console.error('Insano load error', err);
+      }
+    }
+
+    load();
     return () => { mounted = false; };
   }, []);
 
@@ -115,7 +136,7 @@ export default function InsanoClient() {
               <div className="space-y-2 mb-2">
                 {post.comments.map(c => (
                   <div key={c.id} className="text-sm bg-white/3 p-2 rounded">
-                    <div className="text-xs text-gray-300 font-semibold">{c.author} <span className="text-gray-500 text-xs ml-2">{new Date(c.createdAt).toLocaleString()}</span></div>
+                    <div className="text-xs text-gray-300 font-semibold">{c.user.name} <span className="text-gray-500 text-xs ml-2">{new Date(c.createdAt).toLocaleString()}</span></div>
                     <div className="text-sm">{c.text}</div>
                   </div>
                 ))}

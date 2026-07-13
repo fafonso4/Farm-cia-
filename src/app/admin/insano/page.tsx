@@ -20,7 +20,7 @@ export default function AdminInsano() {
 
   const toggleFeatured = async (id: string) => {
     try {
-      const res = await fetch('/api/insano/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'toggleFeatured', postId: id }) });
+      const res = await fetch('/api/admin/insano/feature', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ postId: id, featured: !posts.find(p => p.id === id)?.featured }) });
       const json = await res.json();
       if (json.ok) setPosts(ps => ps.map(p => p.id === id ? { ...p, featured: json.featured } : p));
     } catch (err) { }

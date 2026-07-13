@@ -27,6 +27,7 @@ export const users = pgTable("users", {
   email: varchar("email", { length: 255 }).notNull().unique(),
   password: text("password").notNull(),
   avatar: text("avatar"),
+  coverUrl: text("cover_url"),
   bio: text("bio"),
   location: varchar("location", { length: 255 }),
   website: text("website"),
@@ -56,6 +57,11 @@ export const posts = pgTable("posts", {
   likesCount: integer("likes_count").default(0),
   commentsCount: integer("comments_count").default(0),
   sharesCount: integer("shares_count").default(0),
+  votesCount: integer("votes_count").default(0),
+  donationsTotal: decimal("donations_total", { precision: 12, scale: 2 }).default("0"),
+  featured: boolean("featured").default(false),
+  monthlyPrize: decimal("monthly_prize", { precision: 12, scale: 2 }).default("0"),
+  isInsano: boolean("is_insano").default(false),
   isPublic: boolean("is_public").default(true),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -221,6 +227,14 @@ export const postLikes = pgTable("post_likes", {
   id: serial("id").primaryKey(),
   postId: integer("post_id").references(() => posts.id).notNull(),
   userId: integer("user_id").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const postReactions = pgTable("post_reactions", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").references(() => posts.id).notNull(),
+  userId: integer("user_id").references(() => users.id),
+  reaction: varchar("reaction", { length: 50 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

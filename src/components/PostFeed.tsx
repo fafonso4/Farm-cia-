@@ -21,6 +21,7 @@ export default function PostFeed() {
   const [loading, setLoading] = useState(true);
   const [openComments, setOpenComments] = useState<Record<number, Comment[]>>({});
   const [commentsMeta, setCommentsMeta] = useState<Record<number, { page: number; limit: number; total: number }>>({});
+  const [reactionsMap, setReactionsMap] = useState<Record<number, Record<string, number>>>({});
   const now = useRef(Date.now()).current;
 
   useEffect(() => {
@@ -31,6 +32,15 @@ export default function PostFeed() {
         })
         .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    // fetch reactions for visible posts
+    posts.forEach(p => {
+      fetch(`/api/posts/${p.id}/react`).then(r => r.json()).then(d => {
+        if (d && d.reactions) setReactionsMap(prev => ({ ...prev, [p.id]: d.reactions }));
+      }).catch(() => {});
+    });
+  }, [posts]);
 
   const toggleLike = async (postId: number) => {
     try {
@@ -107,19 +117,44 @@ export default function PostFeed() {
             </div>
           )}
 
+          {/** media: render edge-to-edge without rounded borders */}
+          {post.mediaUrl && (
+            <div className="w-full">
+              {post.type === 'video' ? (
+                <video src={post.mediaUrl} className="w-full max-h-96 object-cover" controls />
+              ) : (
+                <img src={post.mediaUrl} alt="post media" className="w-full max-h-96 object-cover" />
+              )}
+            </div>
+          )}
+
           <div className="px-4 py-2 text-xs text-gray-400 border-b border-gray-700">
             {(() => {
               const n = post.likesCount || 0;
               const label = n === 1 ? 'Nhox' : 'Nhoxs';
-              return <span>{n} {label} · {post.commentsCount || 0} comentários · {post.sharesCount || 0} partilhas</span>;
+              const reactions = reactionsMap[post.id] || {};
+              const totalReacts = Object.values(reactions).reduce((s: number, v: any) => s + Number(v || 0), 0) + n;
+              return <span>{totalReacts} reações · {post.commentsCount || 0} comentários · {post.sharesCount || 0} partilhas</span>;
             })()}
           </div>
 
           <div className="px-4 py-2 flex justify-between text-gray-400">
-            <button onClick={() => toggleLike(post.id)} className={`flex items-center gap-2 px-3 py-2 rounded-full hover:bg-red-500/10 transition ${post.liked ? 'text-red-500' : ''}`}>
-              <Heart size={18} />
-              <span className="text-xs">{post.likesCount || 0}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => toggleLike(post.id)} className={`flex items-center gap-2 px-3 py-2 rounded-full hover:bg-red-500/10 transition ${post.liked ? 'text-red-500' : ''}`}>
+                <Heart size={18} />
+                <span className="text-xs">{post.likesCount || 0}</span>
+              </button>
+              {/* reaction quick bar */}
+              <div className="flex items-center gap-1">
+                {['❤️','🔥','😂','😮','😢','👏'].map(r => (
+                  <button key={r} onClick={async () => {
+                    try {
+                      await fetch(`/api/posts/${post.id}/react`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reaction: r }) });
+                    } catch (e) { }
+                  }} className="text-sm px-2 py-1 rounded-full hover:bg-white/5">{r}</button>
+                ))}
+              </div>
+            </div>
 
             <button onClick={() => showComments(post.id)} className="flex items-center gap-2 px-3 py-2 rounded-full hover:bg-blue-500/10 transition">
               <MessageCircle size={18} />

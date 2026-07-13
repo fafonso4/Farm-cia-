@@ -118,7 +118,8 @@ export default function LoginPage() {
                     required
                   />
                   <button type="button" onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300">
+                    aria-label={showPassword ? "Ocultar palavra-passe" : "Mostrar palavra-passe"}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 icon-button text-gray-500 hover:text-gray-300">
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
