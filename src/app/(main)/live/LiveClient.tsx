@@ -258,7 +258,7 @@ export default function LiveClient({ liveStreams, stories, currentUser }: {
             {/* Action buttons */}
             <div className="flex gap-2 mt-3">
               {[
-                { label: "Curtir", icon: "👍" },
+                { label: "Nhox", icon: "👍" },
                 { label: "Reagir", icon: "😊" },
                 { label: "Inscrever-se", icon: "🔔" },
                 { label: "Clipes", icon: "✂️" },

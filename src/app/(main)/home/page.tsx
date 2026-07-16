@@ -56,6 +56,7 @@ export default async function HomePage() {
 
   const storiesData = await db.select({
     id: stories.id,
+    mediaUrl: stories.mediaUrl,
     isLive: stories.isLive,
     viewsCount: stories.viewsCount,
     user: {

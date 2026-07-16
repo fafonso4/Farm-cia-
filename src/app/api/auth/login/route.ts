@@ -14,7 +14,18 @@ export async function POST(req: NextRequest) {
     }
 
     const [user] = await db
-      .select()
+      .select({
+        id: users.id,
+        name: users.name,
+        username: users.username,
+        email: users.email,
+        password: users.password,
+        avatar: users.avatar,
+        status: users.status,
+        isVerified: users.isVerified,
+        isCreator: users.isCreator,
+        role: users.role,
+      })
       .from(users)
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);

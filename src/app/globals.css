@@ -32,6 +32,12 @@
     min-height: 100vh;
   }
 
+  /* Ensure media scales on small devices */
+  img, video, svg {
+    max-width: 100%;
+    height: auto;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -111,6 +117,17 @@
   .input-field:focus {
     border-color: #2563eb;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  }
+
+  .icon-button {
+    @apply inline-flex items-center justify-center rounded-full transition-all duration-200;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.5rem;
+  }
+
+  .icon-button:hover {
+    background: rgba(255, 255, 255, 0.08);
   }
 }
 

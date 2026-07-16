@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ThumbsUp, MessageCircle, Share2, MoreHorizontal, Image as LucideImage, Video, Smile, Heart, Users } from "lucide-react";
 import NextImage from 'next/image';
 import Link from "next/link";
+import MediaViewer, { MediaSource } from "@/components/MediaViewer";
 
 interface Post {
   id: number;
@@ -22,18 +23,19 @@ interface Post {
   };
 }
 
+interface Story {
+  id: number;
+  mediaUrl: string | null;
+  isLive: boolean | null;
+  viewsCount: number | null;
+  user: { id: number; name: string; username: string; avatar: string | null };
+}
+
 interface LiveStream {
   id: number;
   title: string;
   viewersCount: number | null;
   category: string | null;
-  user: { id: number; name: string; username: string; avatar: string | null };
-}
-
-interface Story {
-  id: number;
-  isLive: boolean | null;
-  viewsCount: number | null;
   user: { id: number; name: string; username: string; avatar: string | null };
 }
 
@@ -67,19 +69,52 @@ export default function HomeClient({
   const [newPost, setNewPost] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [localPosts, setLocalPosts] = useState(posts);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [likedPosts, setLikedPosts] = useState<number[]>([]);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerMedia, setViewerMedia] = useState<MediaSource | null>(null);
+
+  const openViewer = (media: MediaSource) => {
+    setViewerMedia(media);
+    setViewerOpen(true);
+  };
 
   const handlePost = async () => {
-    if (!newPost.trim()) return;
+    if (!newPost.trim() && !selectedFile) return;
     setSubmitting(true);
     try {
+      let mediaUrl = null;
+      let type = 'text';
+      if (selectedFile) {
+        // read file as base64 and upload
+        const reader = await new Promise<string | ArrayBuffer | null>((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = () => rej(new Error('read error'));
+          r.readAsDataURL(selectedFile);
+        });
+        const filename = selectedFile.name;
+        const uploadRes = await fetch('/api/upload', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename, data: reader })
+        });
+        if (uploadRes.ok) {
+          const data = await uploadRes.json();
+          mediaUrl = data.url;
+          type = selectedFile.type.startsWith('video') ? 'video' : 'photo';
+        }
+      }
+
       const res = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: newPost }),
+        body: JSON.stringify({ content: newPost || null, mediaUrl, type }),
       });
       if (res.ok) {
         setNewPost("");
+        setSelectedFile(null);
+        setPreviewUrl(null);
         window.location.reload();
       }
     } finally {
@@ -103,6 +138,11 @@ export default function HomeClient({
     return n.toString();
   };
 
+  const formatVaxLabel = (n: number | null) => {
+    const count = n || 0;
+    return count === 1 ? "Nhox" : "Nhoxs";
+  };
+
   return (
     <div className="max-w-screen-xl mx-auto px-4 py-6">
       <div className="flex gap-6">
@@ -115,33 +155,39 @@ export default function HomeClient({
               <div className="flex-shrink-0 flex flex-col items-center gap-2">
                 <div className="w-16 h-24 rounded-xl overflow-hidden relative cursor-pointer"
                   style={{ background: "#2a2a33" }}>
-                  <NextImage src={currentUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=2563eb&color=fff`}
-                    alt="" width={64} height={96} className="w-full h-16 object-cover" style={{ height: 'auto' }} unoptimized />
+                  <button type="button" className="w-full h-full" onClick={() => currentUser.avatar && openViewer({ url: currentUser.avatar!, title: currentUser.name })}>
+                    <NextImage src={currentUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=2563eb&color=fff`}
+                      alt="" width={64} height={96} className="w-full h-16 object-cover" style={{ height: 'auto' }} unoptimized />
+                  </button>
                   <div className="absolute bottom-2 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full flex items-center justify-center"
                     style={{ background: "#2563eb" }}>
                     <span className="text-white text-lg leading-none">+</span>
                   </div>
                 </div>
-                <span className="text-gray-400 text-xs text-center w-16 truncate">Criar story</span>
+                <span className="text-gray-400 text-xs text-center w-16 truncate">Criar Vax</span>
               </div>
 
               {/* User stories */}
-              {stories.map((story) => (
-                <div key={story.id} className="flex-shrink-0 flex flex-col items-center gap-2 cursor-pointer">
-                  <div className={`w-16 h-24 rounded-xl overflow-hidden relative ${story.isLive ? "ring-2 ring-red-500" : "ring-2 ring-blue-500"}`}>
-                    <NextImage src={story.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(story.user.name)}&background=7c3aed&color=fff`}
-                      alt="" width={64} height={96} className="w-full h-full object-cover" style={{ filter: "brightness(0.7)", height: 'auto' }} unoptimized />
-                    <div className="absolute top-2 left-2">
-                      <NextImage src={story.user.avatar || ""} alt="" width={24} height={24} className="w-6 h-6 rounded-full border-2 border-blue-500 object-cover" style={{ height: 'auto' }} unoptimized />
+              {stories.map((story) => {
+                const storyPreviewUrl = story.mediaUrl || story.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(story.user.name)}&background=7c3aed&color=fff`;
+                return (
+                  <button key={story.id} type="button" onClick={() => openViewer({ url: storyPreviewUrl, title: story.user.name })}
+                    className="flex-shrink-0 flex flex-col items-center gap-2 cursor-pointer focus:outline-none">
+                    <div className={`w-16 h-24 rounded-xl overflow-hidden relative ${story.isLive ? "ring-2 ring-red-500" : "ring-2 ring-blue-500"}`}>
+                      <img src={storyPreviewUrl}
+                        alt="story" className="w-full h-full object-cover" />
+                      <div className="absolute top-2 left-2">
+                        <NextImage src={story.user.avatar || ""} alt="" width={24} height={24} className="w-6 h-6 rounded-full border-2 border-blue-500 object-cover" style={{ height: 'auto' }} unoptimized />
+                      </div>
+                      {story.isLive && (
+                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded text-white text-xs font-bold"
+                          style={{ background: "#ef4444", fontSize: "10px" }}>LIVE</div>
+                      )}
                     </div>
-                    {story.isLive && (
-                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded text-white text-xs font-bold"
-                        style={{ background: "#ef4444", fontSize: "10px" }}>LIVE</div>
-                    )}
-                  </div>
-                  <span className="text-gray-400 text-xs text-center w-16 truncate">{story.user.name.split(" ")[0]}</span>
-                </div>
-              ))}
+                    <span className="text-gray-400 text-xs text-center w-16 truncate">{story.user.name.split(" ")[0]}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -160,10 +206,21 @@ export default function HomeClient({
                 />
                 <div className="flex items-center justify-between mt-3">
                   <div className="flex gap-2">
-                    <button className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm text-gray-400 hover:bg-white/5 transition-all">
+                    <input id="post-file" type="file" accept="image/*,video/*" className="hidden" onChange={async (e) => {
+                      const f = e.target.files?.[0] ?? null;
+                      setSelectedFile(f);
+                      if (!f) { setPreviewUrl(null); return; }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const result = reader.result as string;
+                        setPreviewUrl(result);
+                      };
+                      reader.readAsDataURL(f);
+                    }} />
+                    <label htmlFor="post-file" className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm text-gray-400 hover:bg-white/5 transition-all cursor-pointer">
                       <LucideImage size={16} style={{ color: "#22c55e" }} />
                       <span className="hidden sm:inline">Foto/Vídeo</span>
-                    </button>
+                    </label>
                     <button className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm text-gray-400 hover:bg-white/5 transition-all">
                       <Video size={16} style={{ color: "#ef4444" }} />
                       <span className="hidden sm:inline">Live</span>
@@ -173,13 +230,22 @@ export default function HomeClient({
                       <span className="hidden sm:inline">Atividade</span>
                     </button>
                   </div>
-                  <button onClick={handlePost} disabled={!newPost.trim() || submitting}
+                  <button onClick={handlePost} disabled={(!newPost.trim() && !selectedFile) || submitting}
                     className="px-4 py-1.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 transition-all"
                     style={{ background: "linear-gradient(135deg, #2563eb, #1d4ed8)" }}>
                     {submitting ? "..." : "Publicar"}
                   </button>
                 </div>
               </div>
+              {previewUrl && (
+                <div className="mt-3">
+                  {selectedFile?.type.startsWith('video') ? (
+                    <video src={previewUrl} className="w-full max-h-80 object-cover" controls />
+                  ) : (
+                    <img src={previewUrl} alt="preview" className="w-full max-h-80 object-cover" />
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -189,8 +255,10 @@ export default function HomeClient({
               <div key={post.id} className="card p-4">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <NextImage src={post.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user.name)}&background=2563eb&color=fff`}
-                      alt="" width={40} height={40} className="w-10 h-10 rounded-full object-cover" style={{ height: 'auto' }} unoptimized />
+                    <button type="button" onClick={() => openViewer({ url: post.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user.name)}&background=2563eb&color=fff`, title: post.user.name })}>
+                      <NextImage src={post.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user.name)}&background=2563eb&color=fff`}
+                        alt="" width={40} height={40} className="w-10 h-10 rounded-full object-cover" style={{ height: 'auto' }} unoptimized />
+                    </button>
                     <div>
                       <div className="flex items-center gap-1">
                         <span className="text-white font-semibold text-sm">{post.user.name}</span>
@@ -208,11 +276,24 @@ export default function HomeClient({
                   <p className="text-white text-sm mb-3 leading-relaxed">{post.content}</p>
                 )}
 
+                {post.mediaUrl && (
+                  <button type="button" onClick={() => post.mediaUrl && openViewer({ url: post.mediaUrl, title: post.type })}
+                    className="mb-3 block w-full overflow-hidden rounded-3xl border border-white/10 bg-[#111117] text-left focus:outline-none">
+                    {post.type === "video" || post.type === "reel" ? (
+                      <video src={post.mediaUrl} className="w-full max-h-96 object-cover" muted loop playsInline />
+                    ) : post.type === "audio" ? (
+                      <div className="p-6 text-center text-gray-300">Reproduzir áudio</div>
+                    ) : (
+                      <img src={post.mediaUrl} alt={post.type || "media"} className="w-full max-h-96 object-cover" />
+                    )}
+                  </button>
+                )}
+
                 {/* Reactions */}
                 <div className="flex items-center justify-between py-2 border-y mb-3" style={{ borderColor: "#2a2a33" }}>
                   <div className="flex items-center gap-1">
                     <span className="text-lg">❤️🔥😊</span>
-                    <span className="text-gray-400 text-sm">{formatNum(post.likesCount)}</span>
+                    <span className="text-gray-400 text-sm">{formatNum(post.likesCount)} {formatVaxLabel(post.likesCount)}</span>
                   </div>
                   <div className="flex items-center gap-4 text-gray-500 text-xs">
                     <span>{formatNum(post.commentsCount)} comentários</span>
@@ -238,7 +319,7 @@ export default function HomeClient({
                     }}
                     className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm ${likedPosts.includes(post.id) ? 'text-red-400' : 'text-gray-400'} hover:text-white hover:bg-white/5 transition-all`}>
                     <ThumbsUp size={18} />
-                    <span className="hidden sm:inline">Curtir</span>
+<span className="hidden sm:inline">Nhox</span>
                   </button>
 
                   <button
@@ -324,6 +405,7 @@ export default function HomeClient({
           </div>
         </div>
       </div>
+      <MediaViewer open={viewerOpen} media={viewerMedia} onClose={() => setViewerOpen(false)} />
     </div>
   );
 }

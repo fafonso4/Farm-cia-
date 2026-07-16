@@ -3,8 +3,10 @@ import { useState } from "react";
 import { Camera, Edit3, MapPin, Globe, Calendar, Grid, Film, Image as LucideImage, Users, MoreHorizontal } from "lucide-react";
 import NextImage from 'next/image';
 import Link from "next/link";
+import MediaViewer, { MediaSource } from "@/components/MediaViewer";
 
 interface UserType {
+  coverUrl: string | null;
   id: number;
   name: string;
   username: string;
@@ -26,6 +28,7 @@ interface UserType {
 interface Post {
   id: number;
   content: string | null;
+  mediaUrl: string | null;
   likesCount: number | null;
   commentsCount: number | null;
   createdAt: Date | null;
@@ -34,6 +37,13 @@ interface Post {
 
 export default function ProfileClient({ user, posts }: { user: UserType; posts: Post[] }) {
   const [activeTab, setActiveTab] = useState("Posts");
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerMedia, setViewerMedia] = useState<MediaSource | null>(null);
+
+  const openViewer = (media: MediaSource) => {
+    setViewerMedia(media);
+    setViewerOpen(true);
+  };
   const [editMode, setEditMode] = useState(false);
   const [form, setForm] = useState({
     name: user.name,
@@ -76,8 +86,15 @@ export default function ProfileClient({ user, posts }: { user: UserType; posts: 
   return (
     <div className="max-w-4xl mx-auto">
       {/* Cover */}
-      <div className="relative h-48 sm:h-64 rounded-b-2xl overflow-hidden"
-        style={{ background: "linear-gradient(135deg, #1a0a2e 0%, #0a0a1e 100%)" }}>
+      <div className="relative h-48 sm:h-64 rounded-b-2xl overflow-hidden">
+        {user.coverUrl ? (
+          <button type="button" className="absolute inset-0" onClick={() => openViewer({ url: user.coverUrl!, title: `${user.name} - Capa` })}>
+            <div className="absolute inset-0 bg-black/20" />
+            <NextImage src={user.coverUrl} alt="Cover" fill className="object-cover" unoptimized />
+          </button>
+        ) : (
+          <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, #1a0a2e 0%, #0a0a1e 100%)" }} />
+        )}
         <div className="absolute inset-0"
           style={{ background: "radial-gradient(ellipse at top, rgba(124,58,237,0.4) 0%, transparent 70%)" }} />
         <button className="absolute top-4 right-4 p-2 rounded-xl text-white hover:bg-white/10"
@@ -90,20 +107,29 @@ export default function ProfileClient({ user, posts }: { user: UserType; posts: 
       <div className="px-4 sm:px-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4 -mt-16 mb-4">
             <div className="relative">
-            <NextImage
-              src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff&size=200`}
-              alt={user.name}
-              width={128}
-              height={128}
-              className="w-32 h-32 rounded-2xl border-4 object-cover"
-              style={{ borderColor: "#1a1a20", height: 'auto' }}
-              unoptimized
-            />
-            <button className="absolute bottom-2 right-2 w-7 h-7 rounded-full flex items-center justify-center text-white"
-              style={{ background: "#2563eb" }}>
-              <Camera size={14} />
-            </button>
-          </div>
+              <div
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer({ url: user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff`, title: `${user.name} - Avatar` }); } }}
+                onClick={() => openViewer({ url: user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff`, title: `${user.name} - Avatar` })}
+                className="relative"
+                aria-label={`Ver avatar de ${user.name}`}
+              >
+                <NextImage
+                  src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff`}
+                  alt={user.name}
+                  width={128}
+                  height={128}
+                  className="w-32 h-32 rounded-2xl border-4 object-cover"
+                  style={{ borderColor: "#1a1a20", height: 'auto' }}
+                  unoptimized
+                />
+                <div className="absolute bottom-2 right-2 w-7 h-7 rounded-full flex items-center justify-center text-white"
+                  style={{ background: "#2563eb" }}>
+                  <Camera size={14} />
+                </div>
+              </div>
+            </div>
 
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -234,8 +260,10 @@ export default function ProfileClient({ user, posts }: { user: UserType; posts: 
               <div key={post.id} className="card p-4 mb-4">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
-                        <NextImage src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff`}
-                          alt="" width={40} height={40} className="w-10 h-10 rounded-full object-cover" style={{ height: 'auto' }} unoptimized />
+                        <button type="button" onClick={() => post.mediaUrl && openViewer({ url: post.mediaUrl, title: `${user.name} - Post` })}>
+                          <NextImage src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=2563eb&color=fff`}
+                            alt="" width={40} height={40} className="w-10 h-10 rounded-full object-cover" style={{ height: 'auto' }} unoptimized />
+                        </button>
                     <div>
                       <div className="flex items-center gap-1">
                         <span className="text-white font-semibold text-sm">{user.name}</span>
@@ -249,6 +277,17 @@ export default function ProfileClient({ user, posts }: { user: UserType; posts: 
                   <button className="text-gray-500 hover:text-gray-300 p-1"><MoreHorizontal size={18} /></button>
                 </div>
                 {post.content && <p className="text-white text-sm">{post.content}</p>}
+                {post.mediaUrl && (
+                  <button type="button" onClick={() => post.mediaUrl && openViewer({ url: post.mediaUrl, title: `${user.name} - Post` })} className="mt-3 block w-full overflow-hidden rounded-3xl border border-white/10 bg-[#111117] text-left focus:outline-none">
+                    {post.type === "video" || post.type === "reel" ? (
+                      <video src={post.mediaUrl} className="w-full max-h-96 object-cover" muted loop playsInline />
+                    ) : post.type === "audio" ? (
+                      <div className="p-6 text-center text-gray-300">Reproduzir áudio</div>
+                    ) : (
+                      <img src={post.mediaUrl} alt={post.type || "media"} className="w-full max-h-96 object-cover" />
+                    )}
+                  </button>
+                )}
                 <div className="flex items-center gap-6 mt-3 pt-3 border-t" style={{ borderColor: "#2a2a33" }}>
                   {(() => {
                     const n = post.likesCount || 0;
